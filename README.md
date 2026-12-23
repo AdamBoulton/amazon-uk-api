@@ -1,8 +1,17 @@
+![amazon-uk-api banner](docs/banner.png)
+
 # Amazon Shopping UK API
+
+[![CI](https://github.com/AdamBoulton/amazon-uk-api/actions/workflows/ci.yml/badge.svg)](https://github.com/AdamBoulton/amazon-uk-api/actions/workflows/ci.yml)
+[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-emerald.svg)](LICENSE)
+[![OpenAPI 3.0](https://img.shields.io/badge/OpenAPI-3.0-informational.svg)](docs/openapi.yaml)
 
 A private, scriptable Amazon UK client that talks to the same endpoints the Amazon Shopping Android app uses,
 from your own signed-in session. No scraping of the DOM with Selenium, no browser automation: just HTTP calls
 with the session cookies you captured, plus the app's JSON API where it is available.
+
+![CLI Demo](docs/demo.gif)
 
 ## Features
 
