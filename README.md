@@ -31,6 +31,14 @@ Tested end-to-end against a live UK account:
 read orders/order details/returns/search/product pages, add to basket, save for later, move back to basket, remove,
 checkout dry-run + `checkout --place` (verified against order history), and pre-shipment `cancel` request.
 
+## AI Agent Example
+
+See [`examples/agent_workflow.py`](examples/agent_workflow.py) for a runnable tool-calling wrapper showing safe human-in-the-loop guardrails for product search, basket add with readback verification, dry-run checkout preview, and pre-shipment order cancellation:
+
+```bash
+python examples/agent_workflow.py --mock   # runs offline with synthetic demo data
+```
+
 ## Install
 
 ```bash
