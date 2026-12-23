@@ -1,0 +1,240 @@
+openapi: 3.0.3
+info:
+  title: Amazon Shopping UK API
+  version: 1.1.1
+  description: >
+    OpenAPI / Swagger reference for the Amazon UK (`www.amazon.co.uk` and
+    `data.amazon.co.uk`) endpoints used by the `amazon_api` Python client and CLI.
+    Authentication uses captured cookies from your own signed-in Amazon UK session
+    plus an on-demand `anti-csrftoken-a2z` token for JSON API and basket mutations.
+  license:
+    name: MIT
+servers:
+  - url: https://www.amazon.co.uk
+    description: Amazon UK Mobile Web Endpoints
+  - url: https://data.amazon.co.uk
+    description: Amazon UK Structured JSON API Host
+components:
+  securitySchemes:
+    CookieSession:
+      type: apiKey
+      in: header
+      name: Cookie
+      description: Captured `session-id`, `ubid-acbuk`, `x-acbuk`, `at-acbuk`, `sess-at-acbuk`.
+    CsrfToken:
+      type: apiKey
+      in: header
+      name: x-api-csrf-token
+      description: Minted from `GET /lightsaber/csrf/aapi?skipswc=1` (`anti-csrftoken-a2z`).
+  schemas:
+    OrderSummary:
+      type: object
+      properties:
+        order_id: { type: string, example: "205-1234567-8901234" }
+        order_placed: { type: string, nullable: true }
+        status: { type: string, nullable: true }
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              asin: { type: string, nullable: true }
+              title: { type: string }
+    ProductDetail:
+      type: object
+      properties:
+        asin: { type: string, example: "B00NU6T14C" }
+        title: { type: string, nullable: true }
+        price: { type: string, nullable: true, example: "£12.99" }
+        rating: { type: string, nullable: true, example: "4.6 out of 5 stars" }
+        availability: { type: string, nullable: true, example: "In stock" }
+        url: { type: string }
+    CartItem:
+      type: object
+      properties:
+        item_id: { type: string }
+        asin: { type: string }
+        title: { type: string }
+        price: { type: string, nullable: true }
+        quantity: { type: integer }
+        item_type: { type: string, enum: [active, saved] }
+    Cart:
+      type: object
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/CartItem" }
+        saved:
+          type: array
+          items: { $ref: "#/components/schemas/CartItem" }
+        count: { type: integer }
+        subtotal: { type: string, nullable: true, example: "£24.98" }
+        empty: { type: boolean }
+security:
+  - CookieSession: []
+paths:
+  /gp/css/homepage.html:
+    get:
+      summary: Check active session (`whoami`)
+      responses:
+        "200":
+          description: HTML account homepage (`Your Account` marker confirms signed-in state).
+  /lightsaber/csrf/aapi:
+    get:
+      summary: Mint live CSRF token (`anti-csrftoken-a2z`)
+      parameters:
+        - in: query
+          name: skipswc
+          required: true
+          schema: { type: integer, enum: [1] }
+      responses:
+        "200":
+          description: JSON payload containing `anti-csrftoken-a2z`.
+  /your-orders/orders:
+    get:
+      summary: List orders (`orders`)
+      parameters:
+        - in: query
+          name: timeFilter
+          schema: { type: string, example: "year-2026" }
+        - in: query
+          name: startIndex
+          schema: { type: integer, example: 10 }
+      responses:
+        "200":
+          description: Parsed into array of OrderSummary objects by `amazon_api.orders.list_orders`.
+  /gp/your-account/order-details:
+    get:
+      summary: Fetch one order's details (`order <id>`)
+      parameters:
+        - in: query
+          name: orderID
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Line items, subtotal, postage, VAT, grand total, payment & delivery address.
+  /progress-tracker/package:
+    get:
+      summary: Track one shipment (`track <order> <shipment>`)
+      parameters:
+        - in: query
+          name: orderId
+          required: true
+          schema: { type: string }
+        - in: query
+          name: shipmentId
+          required: true
+          schema: { type: string }
+        - in: query
+          name: packageIndex
+          schema: { type: integer, default: 0 }
+      responses:
+        "200":
+          description: Package tracking HTML summary.
+  /your-returns:
+    get:
+      summary: List returns (`returns`)
+      parameters:
+        - in: query
+          name: timeFilter
+          schema: { type: string, example: "year-2026" }
+      responses:
+        "200":
+          description: Return status summary and individual entries.
+  /s:
+    get:
+      summary: Search products (`search`)
+      parameters:
+        - in: query
+          name: k
+          required: true
+          schema: { type: string }
+        - in: query
+          name: page
+          schema: { type: integer, default: 1 }
+      responses:
+        "200":
+          description: Product search result tiles (skips empty-ASIN promo cards).
+  /dp/{asin}:
+    get:
+      summary: Single product page (`product <asin>`)
+      parameters:
+        - in: path
+          name: asin
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Parsed into ProductDetail (title, price, rating, availability).
+  /api/marketplaces/A1F83G8C2ARO7P/products/{asins}:
+    get:
+      summary: Batch product JSON API (`products <asin...>`, max 20)
+      servers:
+        - url: https://data.amazon.co.uk
+      security:
+        - CookieSession: []
+          CsrfToken: []
+      parameters:
+        - in: path
+          name: asins
+          required: true
+          schema: { type: string, example: "B00NU6T14C,B08N5WRWNW" }
+      responses:
+        "200":
+          description: Structured product images (`image_alt`, `image_url`) and `category`.
+  /gp/buyagain:
+    get:
+      summary: Buy Again regulars (`buyagain`)
+      responses:
+        "200":
+          description: Past-purchase tiles with ASIN and title.
+  /cart:
+    get:
+      summary: Read basket & Saved for later (`cart`)
+      description: "Requires `X-Requested-With: XMLHttpRequest` and `Referer`."
+      responses:
+        "200":
+          description: Parsed into Cart schema (`items`, `saved`, `count`, `subtotal`, `empty`).
+  /cart/add-to-cart:
+    post:
+      summary: Add item to basket (`cart-add <asin> [--qty N]`)
+      description: Form post discovered dynamically from `/dp/{asin}`; `Accept` must be `*/*`.
+      responses:
+        "200":
+          description: Basket updated; verified via follow-up `GET /cart`.
+  /cart/ref=ox_sc_cart_actions:
+    post:
+      summary: Remove, Save for later, or Move to basket (`cart-remove` / `cart-save` / `cart-move`)
+      description: "Requires `Accept: */*` and `Content-Type: application/x-www-form-urlencoded;charset=UTF-8`."
+      responses:
+        "200":
+          description: Basket mutation applied; verified via follow-up `GET /cart`.
+  /checkout/entry/cart:
+    get:
+      summary: Open the single-page checkout (`checkout` dry run)
+      description: "GET with the hidden inputs of the cart's `sc-proceed-to-checkout-params-form` (`sessionID`, `preInitiateExecutionId`, `proceedToRetailCheckout=Proceed to checkout`). Returns items, address, payment and totals."
+      responses:
+        "200":
+          description: "SPC page; `checkout_preview()` parses form `spc-form` (action + `anti-csrftoken-a2z` + `consistencyToken`) and the visible summary."
+  /checkout/p/p-{purchaseId}/spc/place-order:
+    post:
+      summary: Place the order (`checkout --place`)
+      description: "Form post to the `spc-form` action with `anti-csrftoken-a2z`, `consistencyToken`, `placeYourOrder1=Buy now`. REAL purchase. Success is verified by diffing the year's order history (new order id) because the response can be a generic pipeline page."
+      responses:
+        "200":
+          description: "Order created; `place_order()` returns `order_id`, `confirmed`, `verified_in_orders`, items, address, payment, totals."
+  /progress-tracker/package/preship/cancel-items:
+    get:
+      summary: Cancellable items & reason codes for an unshipped order (`cancel --dry-run <order_id>`)
+      description: "Only available before shipment. The page embeds `window.csrfToken` and `preship-cancel-items-page-state` (`itemIds`)."
+      responses:
+        "200":
+          description: "Parsed into `{order_id, cancellable_items[], item_ids[], reasons[], warning}`."
+  /progress-tracker/package/actions/preship/cancel:
+    post:
+      summary: Request pre-shipment cancellation (`cancel <order_id>`)
+      description: "JSON POST with `?csrfToken=<urlencoded>` and body `{orderId, originalLineItemIds, reasonCode, instantRefundSelected, csrfToken, lineItemsToCancel:[{lineItemId}], itemIdsToCancel}`. REAL request: order becomes 'Attempting to cancel requested items' until Amazon confirms by email."
+      responses:
+        "200":
+          description: "`{success, responseCode, cancelGuid, scope, type, heading, message}` — INVALID_TOKEN when the csrfToken is not URL-encoded."
